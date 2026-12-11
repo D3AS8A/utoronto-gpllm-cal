@@ -101,7 +101,8 @@ for (let i = 0; i < rows * 7; i++) {
     `background:${v.bg};color:${v.fg};border:${border};` +
     (v.outline ? `outline:${v.outline};outline-offset:-0.125rem;` : '') +
     `font-weight:${v.isBold ? '800' : '600'};` +
-    `--corner-color:${v.cornerColor ?? 'transparent'};`;
+    `--corner-color:${v.cornerColor ?? 'transparent'};` +
+    `--today-ring:${v.todayRing};`;
   const dateIso = iso(day);
   const weekday = weekdayName(month.fdow, day);
 
@@ -342,7 +343,7 @@ const headingId = `month-${monthIdx}-name`;
   /* Today marker. Cadillac is unused elsewhere on this page so it can't be
      read as a category; drawn as a pseudo-element so inline cell styles can't
      clobber it, inset so the cell's own fill and exam border stay visible as
-     a frame, with a bouquet border to separate it from filled cells */
+     a frame, with a bouquet border to separate it from dark blue cells */
   .cell.is-today::before,
   .cell.is-today::after {
     content: '';
@@ -355,10 +356,11 @@ const headingId = `month-${monthIdx}-name`;
     pointer-events: none;
   }
 
-  /* Border: same squircle, one step larger, painted under the fill */
+  /* Border: same squircle, one step larger, painted under the fill. Only
+     dark blue fills set --today-ring; elsewhere the squircle stands alone */
   .cell.is-today::before {
     inset: 0.125rem;
-    background: var(--bouquet);
+    background: var(--today-ring, transparent);
   }
 
   .cell.is-today {

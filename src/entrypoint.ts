@@ -447,10 +447,14 @@ export default (Alpine: Alpine) => {
         const pad = (n: number) => String(n).padStart(2, '0');
         const iso = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
         document.querySelectorAll<HTMLElement>('.cell.is-today').forEach((el) => {
-          if (el.querySelector('time')?.getAttribute('datetime') !== iso) el.classList.remove('is-today');
+          if (el.querySelector('time')?.getAttribute('datetime') === iso) return;
+          el.classList.remove('is-today');
+          el.removeAttribute('aria-current');
         });
         document.querySelectorAll<HTMLElement>(`.month-day-grid time[datetime="${iso}"]`).forEach((t) => {
-          t.closest<HTMLElement>('.cell')?.classList.add('is-today');
+          const cell = t.closest<HTMLElement>('.cell');
+          cell?.classList.add('is-today');
+          cell?.setAttribute('aria-current', 'date');
         });
       };
       markToday();
@@ -571,7 +575,8 @@ export default (Alpine: Alpine) => {
         `background:${v.bg};color:${v.fg};border:${v.border};` +
         (v.outline ? `outline:${v.outline};outline-offset:-0.125rem;` : '') +
         `font-weight:${v.isBold ? '800' : '600'};` +
-        `--corner-color:${v.cornerColor ?? 'transparent'};`
+        `--corner-color:${v.cornerColor ?? 'transparent'};` +
+        `--today-ring:${v.todayRing};`
       );
     },
 
