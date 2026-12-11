@@ -9,9 +9,11 @@ content:
   eyebrow: 2026 — 2027 ACADEMIC YEAR
   eyebrow_datetime: 2026-09/2027-08
   heading: Program Calendar
+  today: Today
   progress:
     label: Program progress
     week: "Week {n} of {total}"
     before: "Program begins {date}"
     after: Program complete
     week_title: "Week {n}, {range}"
+    jump: Scroll to today

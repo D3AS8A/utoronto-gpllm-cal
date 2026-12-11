@@ -172,6 +172,33 @@ p + p {
   .gp-reveal { --gp-reveal-delay: 0s; }
 }
 
+/* Small label above its parent, shown while the parent is hovered. The
+   parent needs a position and must not clip */
+.gp-tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 0.1875rem);
+  z-index: 3;
+  transform: translate(-50%, 0.1875rem);
+  padding: 0.3125rem 0.4375rem;
+  border-radius: 0.1875rem;
+  background: var(--cadillac);
+  color: #fff;
+  font-family: 'Space Mono', ui-monospace, monospace;
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+:hover > .gp-tip {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
 .container {
   width: 100%;
   max-width: var(--container-width);
