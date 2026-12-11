@@ -12,9 +12,6 @@ content:
   progress:
     label: Program progress
     week: "Week {n} of {total}"
-    remaining: "{n} weeks remaining"
-    remaining_one: 1 week remaining
-    final: Final week
     before: "Program begins {date}"
     after: Program complete
     week_title: "Week {n}, {range}"
