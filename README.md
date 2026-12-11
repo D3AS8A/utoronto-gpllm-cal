@@ -6,6 +6,8 @@
 
 A simple static website for the University of Toronto GPLLM program calendar. 
 
+### 🔗 [gpllm.pages.dev](https://gpllm.pages.dev)
+
 Built with [Astro](https://astro.build) and [Alpine.js](https://alpinejs.dev). Optimised for minimal Javascript footprint, performance, a11y, and SEO.
 
 ## Stack
