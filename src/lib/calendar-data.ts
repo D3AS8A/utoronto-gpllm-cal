@@ -276,6 +276,7 @@ export interface CellVisual {
   outline?: string;
   /** Bottom-right triangular overlay color for class + deferred-exam days */
   cornerColor?: string;
+  todayRing: string;
   isBold: boolean;
 }
 
@@ -311,7 +312,8 @@ export function cellVisual(cats: CatKey[]): CellVisual {
   // border leaves 0.125rem of class-color showing around the triangle).
   const cornerColor = classKey && hasDeferred ? DEFERRED_COLOR : undefined;
   if (cornerColor) border = '0';
-  return { bg, fg, border, outline, cornerColor, isBold: !!(classKey || has('dmid')) };
+  const todayRing = bg === cssVar('matisse') ? 'var(--bouquet)' : 'transparent';
+  return { bg, fg, border, outline, cornerColor, todayRing, isBold: !!(classKey || has('dmid')) };
 }
 
 export function countFor(cats: CatKey[]): number {

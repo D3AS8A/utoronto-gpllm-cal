@@ -66,6 +66,7 @@ interface CourseOption {
 }
 
 interface CalendarDetail {
+  iso?: string;
   weekday: string;
   dateLabel: string;
   headBg: string;
@@ -389,6 +390,9 @@ export default (Alpine: Alpine) => {
     pickDot: {} as Record<string, number>,
     _courseIndex: null as Record<string, EventCourse> | null,
     _cells: null as Record<string, CalendarDetail> | null,
+    /** ISO date of today and its label, for the tooltip's today pill */
+    today: '',
+    todayLabel: '',
     tooltip: {
       visible: false,
       travel: false,
@@ -439,6 +443,39 @@ export default (Alpine: Alpine) => {
 
       const fromUrl = readFiltersFromUrl();
       this.filters = fromUrl !== null ? fromUrl : allFiltersOn();
+
+      // Today ring. Set on the client since the page is static; re-run when
+      // the tab comes back so a PWA left open past midnight moves the ring.
+      this.todayLabel = this.$el.dataset.today ?? '';
+      const markToday = () => {
+        const now = new Date();
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const iso = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        this.today = iso;
+        document.querySelectorAll<HTMLElement>('.cell.is-today').forEach((el) => {
+          if (el.querySelector('time')?.getAttribute('datetime') === iso) return;
+          el.classList.remove('is-today');
+          el.removeAttribute('aria-current');
+          el.querySelector('.gp-tip')?.remove();
+        });
+        document.querySelectorAll<HTMLElement>(`.month-day-grid time[datetime="${iso}"]`).forEach((t) => {
+          const cell = t.closest<HTMLElement>('.cell');
+          if (!cell || cell.classList.contains('is-today')) return;
+          cell.classList.add('is-today');
+          cell.setAttribute('aria-current', 'date');
+          // Marked days already have the event tooltip
+          if (cell.classList.contains('marked')) return;
+          const tip = document.createElement('span');
+          tip.className = 'gp-tip';
+          tip.setAttribute('aria-hidden', 'true');
+          tip.textContent = this.todayLabel;
+          cell.append(tip);
+        });
+      };
+      markToday();
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') markToday();
+      });
 
       // Size all toggle labels in a group to the widest one so their tracks
       // align at a consistent X (rather than being pushed to the cell's edge).
@@ -553,7 +590,8 @@ export default (Alpine: Alpine) => {
         `background:${v.bg};color:${v.fg};border:${v.border};` +
         (v.outline ? `outline:${v.outline};outline-offset:-0.125rem;` : '') +
         `font-weight:${v.isBold ? '800' : '600'};` +
-        `--corner-color:${v.cornerColor ?? 'transparent'};`
+        `--corner-color:${v.cornerColor ?? 'transparent'};` +
+        `--today-ring:${v.todayRing};`
       );
     },
 
@@ -608,6 +646,7 @@ export default (Alpine: Alpine) => {
         document.querySelectorAll('script.gp-cells').forEach((el) => {
           Object.assign(merged, JSON.parse(el.textContent || '{}'));
         });
+        for (const iso in merged) merged[iso].iso = iso;
         this._cells = merged;
       }
       return this._cells[iso] ?? null;

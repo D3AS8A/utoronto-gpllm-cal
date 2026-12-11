@@ -1,0 +1,300 @@
+---
+import { loadPage } from '../lib/content';
+import { programTerms, programSpan } from '../lib/progress';
+import { SEASON_META } from '../lib/calendar-data';
+
+interface ProgressCopy {
+  label: string;
+  week: string;
+  before: string;
+  after: string;
+  week_title: string;
+  jump: string;
+}
+
+const { content } = loadPage<{ progress: ProgressCopy }>('calendar');
+const copy = content.progress;
+
+const terms = programTerms();
+const total = terms.reduce((sum, t) => sum + t.weeks.length, 0);
+const longest = Math.max(...terms.map((t) => t.weeks.length));
+const { first } = programSpan();
+const startLabel = first.toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' });
+---
+
+<section
+  class="prog"
+  data-week={copy.week}
+  data-before={copy.before.replace('{date}', startLabel)}
+  data-after={copy.after}
+  data-jump={copy.jump}
+>
+  <p class="prog-status"></p>
+
+  <div
+    class="prog-track"
+    role="progressbar"
+    aria-label={copy.label}
+    aria-valuemin="1"
+    aria-valuemax={total}
+    style={`--max: ${longest}`}
+  >
+    {terms.map(({ season, weeks }) => (
+      <div class="prog-term" style={`--n: ${weeks.length}`}>
+        <ol class="prog-weeks" aria-hidden="true">
+          {weeks.map((w) => (
+            <li
+              class="prog-week"
+              data-start={w.start}
+              data-end={w.end}
+              data-title={copy.week_title.replace('{n}', String(w.n)).replace('{range}', w.range)}
+            ></li>
+          ))}
+        </ol>
+        <p class="prog-term-name" aria-hidden="true">{SEASON_META[season].name}</p>
+      </div>
+    ))}
+  </div>
+</section>
+
+<script>
+  // The page is static, so the current week is worked out on the client.
+  // Re-run when the tab comes back so a PWA left open rolls over
+  // Keep in step with the sweep timings in the styles below
+  const SWEEP_DELAY = 300;
+  const LAND_MS = 450;
+
+  const update = () => {
+    const root = document.querySelector<HTMLElement>('.prog');
+    if (!root) return;
+
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+    const weeks = [...root.querySelectorAll<HTMLElement>('.prog-week')];
+    const total = weeks.length;
+    // ISO dates compare correctly as strings
+    const current = weeks.findLastIndex((w) => (w.dataset.start ?? '') <= today);
+    const done = today > (weeks[total - 1]?.dataset.end ?? '');
+
+    // Sweep in once per page; later re-checks (tab focus) just repaint
+    const sweep = !root.dataset.swept;
+    if (sweep) {
+      root.dataset.swept = 'true';
+      const filled = done ? total : current + 1;
+      const step = Math.min(45, 900 / Math.max(filled, 1));
+      root.style.setProperty('--step', `${step}ms`);
+      root.classList.add('is-sweeping');
+      setTimeout(() => root.classList.remove('is-sweeping'), SWEEP_DELAY + step * (filled + 4) + LAND_MS);
+    }
+
+    weeks.forEach((w, i) => {
+      const isCurrent = !done && i === current;
+      w.style.setProperty('--i', String(i));
+      w.classList.toggle('is-past', done || i < current);
+      w.classList.toggle('is-current', isCurrent);
+      // The current week shows its own tooltip instead of the native one
+      w.title = isCurrent ? '' : w.dataset.title ?? '';
+    });
+
+    // The current week jumps to this month's card. Pointer shortcut only:
+    // the track is a progressbar, so the link stays out of the tab order
+    root.querySelector('.prog-week-link')?.remove();
+    const monthId = `month-${today.slice(0, 7)}`;
+    if (!done && current >= 0 && document.getElementById(monthId)) {
+      const link = document.createElement('a');
+      link.className = 'prog-week-link';
+      link.href = `#${monthId}`;
+      link.tabIndex = -1;
+      link.setAttribute('aria-hidden', 'true');
+      const tip = document.createElement('span');
+      tip.className = 'gp-tip';
+      tip.textContent = root.dataset.jump ?? '';
+      link.append(tip);
+      weeks[current].append(link);
+    }
+
+    const d = root.dataset;
+    const fill = (tpl = '', n: number) => tpl.replace('{n}', String(n)).replace('{total}', String(total));
+    const status = root.querySelector('.prog-status');
+    const track = root.querySelector('.prog-track');
+    if (!status || !track) return;
+
+    const text = current < 0 ? d.before ?? '' : done ? d.after ?? '' : fill(d.week, current + 1);
+    status.textContent = text;
+
+    const valueNow = done ? total : Math.max(current + 1, 1);
+    track.setAttribute('aria-valuenow', String(valueNow));
+    track.setAttribute('aria-valuetext', text);
+  };
+
+  document.addEventListener('astro:page-load', update);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') update();
+  });
+</script>
+
+<style>
+  .prog {
+    position: relative;
+    margin: clamp(1.25rem, 3vw, 2rem) 0 clamp(0.5rem, 1.5vw, 1rem);
+  }
+
+  .prog-track {
+    display: flex;
+    gap: clamp(0.375rem, 1vw, 0.75rem);
+  }
+
+  /* Terms share the row by week count */
+  .prog-term {
+    flex: var(--n) 1 0;
+    min-width: 0;
+  }
+
+  .prog-term-name {
+    font-family: 'Space Mono', ui-monospace, monospace;
+    font-size: clamp(0.5625rem, 1vw, 0.6875rem);
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--driftwood);
+    margin: 0.5rem 0 0;
+    white-space: nowrap;
+  }
+
+  .prog-weeks {
+    --gap: clamp(0.09375rem, 0.4vw, 0.3125rem);
+    display: flex;
+    gap: var(--gap);
+    height: clamp(0.875rem, 2.2vw, 1.375rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .prog-week {
+    position: relative;
+    flex: 1 1 0;
+    margin: 0;
+    background: var(--tana);
+  }
+
+  .prog-week.is-past {
+    background: var(--prussian-blue);
+  }
+
+  /* Paper-coloured gap then a cadillac ring, echoing the calendar's today
+     marker; it spills into the gaps, so it sits above its neighbours */
+  .prog-week.is-current {
+    z-index: 1;
+    background: var(--cadillac);
+    box-shadow:
+      0 0 0 0.125rem var(--satin-linen),
+      0 0 0 0.25rem var(--cadillac);
+    transition: box-shadow 0.2s ease;
+  }
+
+  /* Covers the ring as well as the block. Global because the script makes
+     the link, so it never gets the scoping attribute */
+  .prog-week :global(.prog-week-link) {
+    position: absolute;
+    inset: -0.25rem;
+    cursor: pointer;
+  }
+
+  /* Ring closes in onto the block */
+  .prog-week.is-current:hover {
+    box-shadow:
+      0 0 0 0 var(--satin-linen),
+      0 0 0 0.125rem var(--cadillac);
+  }
+
+  /* Load sweep: a cadillac head runs left to right, each past week flashing
+     purple before settling blue, then lands on the current week. Fill mode
+     backwards holds the blocks at tana through their delay, and each
+     animation ends on the block's static style */
+  .prog.is-sweeping .prog-week.is-past {
+    animation: prog-pass calc(var(--step) * 4) linear backwards;
+    animation-delay: calc(300ms + var(--i) * var(--step));
+  }
+
+  .prog.is-sweeping .prog-week.is-current {
+    animation: prog-land 450ms ease-out backwards;
+    animation-delay: calc(300ms + var(--i) * var(--step));
+  }
+
+  @keyframes prog-pass {
+    0% { background: var(--tana); }
+    25% { background: var(--cadillac); }
+    100% { background: var(--prussian-blue); }
+  }
+
+  @keyframes prog-land {
+    0% {
+      background: var(--tana);
+      box-shadow:
+        0 0 0 0 var(--satin-linen),
+        0 0 0 0 var(--cadillac);
+    }
+    40% {
+      background: var(--cadillac);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .prog.is-sweeping .prog-week {
+      animation: none;
+    }
+  }
+
+  /* Out of flow, so it hangs in the section's top margin and never shifts
+     the track when it fills in */
+  .prog-status {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    margin: 0 0 0.5rem;
+    text-align: right;
+    font-family: 'Space Mono', ui-monospace, monospace;
+    font-size: clamp(0.625rem, 0.9vw, 0.6875rem);
+    color: var(--oxford-blue);
+  }
+
+  /* Small screens: one row per term, label on the left. Each row is sized
+     against the longest term so blocks match across rows */
+  @media print, screen and (max-width: 39.99875em) {
+    .prog-track {
+      --label: 4rem;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .prog-term {
+      display: flex;
+      align-items: center;
+      flex: none;
+    }
+
+    .prog-term-name {
+      order: -1;
+      flex: none;
+      width: var(--label);
+      margin: 0;
+    }
+
+    .prog-weeks {
+      --gap: 0.1875rem;
+      flex: none;
+      height: auto;
+      width: calc(
+        var(--n) * (100% - var(--label) - (var(--max) - 1) * var(--gap)) / var(--max)
+        + (var(--n) - 1) * var(--gap)
+      );
+    }
+
+    .prog-week {
+      aspect-ratio: 1;
+    }
+  }
+</style>

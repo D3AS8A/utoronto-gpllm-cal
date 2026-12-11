@@ -3,6 +3,7 @@ import PageLayout from '../layouts/PageLayout.astro';
 import { loadGlobal, loadPage, loadModified } from '../lib/content';
 import { courseEventIndex } from '../lib/courses';
 import PageTitle from '../components/PageTitle.astro';
+import ProgramProgress from '../components/ProgramProgress.astro';
 import FilterBar from '../components/FilterBar.astro';
 import CalendarSection from '../components/CalendarSection.astro';
 import DetailModal from '../components/DetailModal.astro';
@@ -13,6 +14,7 @@ const { meta, content } = loadPage<{
   eyebrow: string;
   eyebrow_datetime: string;
   heading: string;
+  today: string;
 }>('calendar');
 const lastUpdated = loadModified();
 
@@ -49,9 +51,12 @@ const jsonLD = {
     </p>
   </PageTitle>
 
+  <ProgramProgress />
+
   <div
     :class="{ 'no-scroll': detail }"
     x-data="calendar"
+    data-today={content.today}
     x-cloak
     @keydown.escape.window="detail = null; tooltip = null"
   >
