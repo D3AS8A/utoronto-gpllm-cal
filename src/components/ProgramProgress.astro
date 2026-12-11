@@ -16,6 +16,7 @@ const copy = content.progress;
 
 const terms = programTerms();
 const total = terms.reduce((sum, t) => sum + t.weeks.length, 0);
+const longest = Math.max(...terms.map((t) => t.weeks.length));
 const { first } = programSpan();
 const startLabel = first.toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' });
 ---
@@ -34,9 +35,10 @@ const startLabel = first.toLocaleDateString('en-CA', { weekday: 'long', month: '
     aria-label={copy.label}
     aria-valuemin="1"
     aria-valuemax={total}
+    style={`--max: ${longest}`}
   >
     {terms.map(({ season, weeks }) => (
-      <div class="prog-term" style={`flex-grow: ${weeks.length}`}>
+      <div class="prog-term" style={`--n: ${weeks.length}`}>
         <ol class="prog-weeks" aria-hidden="true">
           {weeks.map((w) => (
             <li
@@ -106,8 +108,9 @@ const startLabel = first.toLocaleDateString('en-CA', { weekday: 'long', month: '
     gap: clamp(0.375rem, 1vw, 0.75rem);
   }
 
+  /* Terms share the row by week count */
   .prog-term {
-    flex: 1 1 0;
+    flex: var(--n) 1 0;
     min-width: 0;
   }
 
@@ -123,8 +126,9 @@ const startLabel = first.toLocaleDateString('en-CA', { weekday: 'long', month: '
   }
 
   .prog-weeks {
+    --gap: clamp(0.09375rem, 0.4vw, 0.3125rem);
     display: flex;
-    gap: clamp(0.09375rem, 0.4vw, 0.3125rem);
+    gap: var(--gap);
     height: clamp(0.875rem, 2.2vw, 1.375rem);
     margin: 0;
     padding: 0;
@@ -163,5 +167,42 @@ const startLabel = first.toLocaleDateString('en-CA', { weekday: 'long', month: '
     font-family: 'Space Mono', ui-monospace, monospace;
     font-size: clamp(0.625rem, 0.9vw, 0.6875rem);
     color: var(--oxford-blue);
+  }
+
+  /* Small screens: one row per term, label on the left. Each row is sized
+     against the longest term so blocks match across rows */
+  @media print, screen and (max-width: 39.99875em) {
+    .prog-track {
+      --label: 4rem;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .prog-term {
+      display: flex;
+      align-items: center;
+      flex: none;
+    }
+
+    .prog-term-name {
+      order: -1;
+      flex: none;
+      width: var(--label);
+      margin: 0;
+    }
+
+    .prog-weeks {
+      --gap: 0.1875rem;
+      flex: none;
+      height: auto;
+      width: calc(
+        var(--n) * (100% - var(--label) - (var(--max) - 1) * var(--gap)) / var(--max)
+        + (var(--n) - 1) * var(--gap)
+      );
+    }
+
+    .prog-week {
+      aspect-ratio: 1;
+    }
   }
 </style>
