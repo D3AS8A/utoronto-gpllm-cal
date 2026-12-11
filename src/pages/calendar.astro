@@ -3,6 +3,7 @@ import PageLayout from '../layouts/PageLayout.astro';
 import { loadGlobal, loadPage, loadModified } from '../lib/content';
 import { courseEventIndex } from '../lib/courses';
 import PageTitle from '../components/PageTitle.astro';
+import ProgramProgress from '../components/ProgramProgress.astro';
 import FilterBar from '../components/FilterBar.astro';
 import CalendarSection from '../components/CalendarSection.astro';
 import DetailModal from '../components/DetailModal.astro';
@@ -48,6 +49,8 @@ const jsonLD = {
       or open the key to filter by session type.
     </p>
   </PageTitle>
+
+  <ProgramProgress />
 
   <div
     :class="{ 'no-scroll': detail }"

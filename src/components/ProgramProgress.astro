@@ -1,0 +1,195 @@
+---
+import { loadPage } from '../lib/content';
+import { programTerms, programSpan } from '../lib/progress';
+import { SEASON_META } from '../lib/calendar-data';
+
+interface ProgressCopy {
+  label: string;
+  week: string;
+  remaining: string;
+  remaining_one: string;
+  final: string;
+  before: string;
+  after: string;
+  week_title: string;
+}
+
+const { content } = loadPage<{ progress: ProgressCopy }>('calendar');
+const copy = content.progress;
+
+const terms = programTerms();
+const total = terms.reduce((sum, t) => sum + t.weeks.length, 0);
+const { first } = programSpan();
+const startLabel = first.toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' });
+---
+
+<section
+  class="prog"
+  data-week={copy.week}
+  data-remaining={copy.remaining}
+  data-remaining-one={copy.remaining_one}
+  data-final={copy.final}
+  data-before={copy.before.replace('{date}', startLabel)}
+  data-after={copy.after}
+>
+  <div
+    class="prog-track"
+    role="progressbar"
+    aria-label={copy.label}
+    aria-valuemin="1"
+    aria-valuemax={total}
+  >
+    {terms.map(({ season, weeks }) => (
+      <div class="prog-term" style={`flex-grow: ${weeks.length}`}>
+        <p class="prog-term-name" aria-hidden="true">{SEASON_META[season].name}</p>
+        <ol class="prog-weeks" aria-hidden="true">
+          {weeks.map((w) => (
+            <li
+              class="prog-week"
+              data-start={w.start}
+              data-end={w.end}
+              title={copy.week_title.replace('{n}', String(w.n)).replace('{range}', w.range)}
+            ></li>
+          ))}
+        </ol>
+      </div>
+    ))}
+  </div>
+
+  <p class="prog-status">
+    <span class="prog-status-main"></span>
+    <span class="prog-status-sep" aria-hidden="true" hidden>/</span>
+    <span class="prog-status-rest"></span>
+  </p>
+</section>
+
+<script>
+  // The page is static, so the current week is worked out on the client.
+  // Re-run when the tab comes back so a PWA left open rolls over
+  const update = () => {
+    const root = document.querySelector<HTMLElement>('.prog');
+    if (!root) return;
+
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+    const weeks = [...root.querySelectorAll<HTMLElement>('.prog-week')];
+    const total = weeks.length;
+    // ISO dates compare correctly as strings
+    const current = weeks.findLastIndex((w) => (w.dataset.start ?? '') <= today);
+    const done = today > (weeks[total - 1]?.dataset.end ?? '');
+
+    weeks.forEach((w, i) => {
+      w.classList.toggle('is-past', done || i < current);
+      w.classList.toggle('is-current', !done && i === current);
+    });
+
+    const d = root.dataset;
+    const fill = (tpl = '', n: number) => tpl.replace('{n}', String(n)).replace('{total}', String(total));
+    const main = root.querySelector('.prog-status-main');
+    const rest = root.querySelector('.prog-status-rest');
+    const sep = root.querySelector<HTMLElement>('.prog-status-sep');
+    const track = root.querySelector('.prog-track');
+    if (!main || !rest || !sep || !track) return;
+
+    let mainText = '';
+    let restText = '';
+    if (current < 0) mainText = d.before ?? '';
+    else if (done) mainText = d.after ?? '';
+    else {
+      const left = total - (current + 1);
+      mainText = fill(d.week, current + 1);
+      restText = left === 0 ? d.final ?? '' : left === 1 ? d.remainingOne ?? '' : fill(d.remaining, left);
+    }
+    main.textContent = mainText;
+    rest.textContent = restText;
+    sep.hidden = !restText;
+
+    const valueNow = done ? total : Math.max(current + 1, 1);
+    track.setAttribute('aria-valuenow', String(valueNow));
+    track.setAttribute('aria-valuetext', [mainText, restText].filter(Boolean).join(', '));
+  };
+
+  document.addEventListener('astro:page-load', update);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') update();
+  });
+</script>
+
+<style>
+  .prog {
+    margin-top: clamp(1.25rem, 3vw, 2rem);
+  }
+
+  .prog-track {
+    display: flex;
+    gap: clamp(0.5rem, 1.8vw, 1.5rem);
+  }
+
+  .prog-term {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .prog-term-name {
+    font-family: 'Space Mono', ui-monospace, monospace;
+    font-size: clamp(0.5625rem, 1vw, 0.6875rem);
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--driftwood);
+    margin: 0 0 0.5rem;
+    white-space: nowrap;
+  }
+
+  .prog-weeks {
+    display: flex;
+    gap: clamp(0.0625rem, 0.35vw, 0.25rem);
+    height: clamp(0.875rem, 2.2vw, 1.375rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .prog-week {
+    position: relative;
+    flex: 1 1 0;
+    margin: 0;
+    background: var(--tana);
+  }
+
+  .prog-week.is-past {
+    background: var(--prussian-blue);
+  }
+
+  /* Paper-coloured gap then a cadillac ring, echoing the calendar's today
+     marker; it spills into the gaps, so it sits above its neighbours */
+  .prog-week.is-current {
+    z-index: 1;
+    background: var(--cadillac);
+    box-shadow:
+      0 0 0 0.125rem var(--satin-linen),
+      0 0 0 0.25rem var(--cadillac);
+  }
+
+  .prog-status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
+    min-height: 1.35em;
+    margin: 0.875rem 0 0;
+    font-family: 'Space Mono', ui-monospace, monospace;
+    font-size: clamp(0.75rem, 1.3vw, 0.875rem);
+    font-weight: 700;
+    color: var(--oxford-blue);
+  }
+
+  .prog-status-sep {
+    color: var(--chino);
+  }
+
+  .prog-status-sep[hidden] {
+    display: none;
+  }
+</style>

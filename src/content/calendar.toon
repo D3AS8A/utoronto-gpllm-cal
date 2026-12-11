@@ -9,3 +9,12 @@ content:
   eyebrow: 2026 — 2027 ACADEMIC YEAR
   eyebrow_datetime: 2026-09/2027-08
   heading: Program Calendar
+  progress:
+    label: Program progress
+    week: "Week {n} of {total}"
+    remaining: "{n} weeks remaining"
+    remaining_one: 1 week remaining
+    final: Final week
+    before: "Program begins {date}"
+    after: Program complete
+    week_title: "Week {n}, {range}"
