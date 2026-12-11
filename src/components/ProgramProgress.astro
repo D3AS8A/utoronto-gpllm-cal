@@ -58,6 +58,10 @@ const startLabel = first.toLocaleDateString('en-CA', { weekday: 'long', month: '
 <script>
   // The page is static, so the current week is worked out on the client.
   // Re-run when the tab comes back so a PWA left open rolls over
+  // Keep in step with the sweep timings in the styles below
+  const SWEEP_DELAY = 300;
+  const LAND_MS = 450;
+
   const update = () => {
     const root = document.querySelector<HTMLElement>('.prog');
     if (!root) return;
@@ -72,7 +76,19 @@ const startLabel = first.toLocaleDateString('en-CA', { weekday: 'long', month: '
     const current = weeks.findLastIndex((w) => (w.dataset.start ?? '') <= today);
     const done = today > (weeks[total - 1]?.dataset.end ?? '');
 
+    // Sweep in once per page; later re-checks (tab focus) just repaint
+    const sweep = !root.dataset.swept;
+    if (sweep) {
+      root.dataset.swept = 'true';
+      const filled = done ? total : current + 1;
+      const step = Math.min(45, 900 / Math.max(filled, 1));
+      root.style.setProperty('--step', `${step}ms`);
+      root.classList.add('is-sweeping');
+      setTimeout(() => root.classList.remove('is-sweeping'), SWEEP_DELAY + step * (filled + 4) + LAND_MS);
+    }
+
     weeks.forEach((w, i) => {
+      w.style.setProperty('--i', String(i));
       w.classList.toggle('is-past', done || i < current);
       w.classList.toggle('is-current', !done && i === current);
     });
@@ -154,6 +170,44 @@ const startLabel = first.toLocaleDateString('en-CA', { weekday: 'long', month: '
     box-shadow:
       0 0 0 0.125rem var(--satin-linen),
       0 0 0 0.25rem var(--cadillac);
+  }
+
+  /* Load sweep: a cadillac head runs left to right, each past week flashing
+     purple before settling blue, then lands on the current week. Fill mode
+     backwards holds the blocks at tana through their delay, and each
+     animation ends on the block's static style */
+  .prog.is-sweeping .prog-week.is-past {
+    animation: prog-pass calc(var(--step) * 4) linear backwards;
+    animation-delay: calc(300ms + var(--i) * var(--step));
+  }
+
+  .prog.is-sweeping .prog-week.is-current {
+    animation: prog-land 450ms ease-out backwards;
+    animation-delay: calc(300ms + var(--i) * var(--step));
+  }
+
+  @keyframes prog-pass {
+    0% { background: var(--tana); }
+    25% { background: var(--cadillac); }
+    100% { background: var(--prussian-blue); }
+  }
+
+  @keyframes prog-land {
+    0% {
+      background: var(--tana);
+      box-shadow:
+        0 0 0 0 var(--satin-linen),
+        0 0 0 0 var(--cadillac);
+    }
+    40% {
+      background: var(--cadillac);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .prog.is-sweeping .prog-week {
+      animation: none;
+    }
   }
 
   /* Out of flow, so it hangs in the section's top margin and never shifts
